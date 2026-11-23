@@ -25,6 +25,7 @@ This skill focuses on optimizing .NET applications for maximum performance, prov
   - [Contention on shared state](#contention-on-shared-state)
     - [False sharing](#false-sharing)
   - [Safe vectorization (SIMD or SWAR)](#safe-vectorization-simd-or-swar)
+    - [Span.Slice and range syntax](#spanslice-and-range-syntax)
   - [Generic specialization via static abstract members](#generic-specialization-via-static-abstract-members)
 - [ASP.NET Core](#aspnet-core)
   - [Hosting and logging](#hosting-and-logging)
@@ -366,6 +367,35 @@ static bool Equal(ReadOnlySpan<ushort> a, ReadOnlySpan<ushort> b)
 > This only illustrates the loop shape. For this exact task, just call `a.SequenceEqual(b)`.
 
 More info about vectorization and SIMD in .NET can be found in the [official documentation](https://learn.microsoft.com/en-us/dotnet/standard/simd). Also consider using [TensorPrimitives](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives). The [dotnet/runtime vectorization skill](https://github.com/dotnet/runtime/blob/main/.github/skills/vectorization/SKILL.md) has authoring and testing checklists (remainder handling, running with `DOTNET_EnableAVX2=0` / `DOTNET_EnableHWIntrinsic=0` to cover every path); the `unsafe` load/store variants it mentions are out of scope here.
+
+### Span.Slice and range syntax
+
+Before .NET 11.0, prefer `span.Slice(start)` to range syntax (`span[start..]`) for performance.
+
+When the JIT leaves redundant safety checks, try expressing the slice in simpler steps. This workaround may become unnecessary in .NET 12.0. For example:
+
+```cs
+Span<int> Test(Span<int> span)
+{
+    if (span.Length >= 8)
+    {
+        span = span.Slice(4, span.Length - 8); // Redundant safety check remains.
+    }
+    return span;
+}
+
+Span<int> Test_opt(Span<int> span)
+{
+    if (span.Length >= 8)
+    {
+        span = span.Slice(4);
+        span = span.Slice(0, span.Length - 4); // Redundant safety checks are eliminated.
+    }
+    return span;
+}
+```
+
+The extra slicing is less readable, so use this workaround only when it measurably improves a hot path.
 
 ## Generic specialization via static abstract members
 
