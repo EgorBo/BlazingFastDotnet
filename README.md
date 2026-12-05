@@ -1,6 +1,6 @@
 # Blazing Fast .NET
 
-Tips & tricks to tune .NET 10.0 - 11.0 workloads for better performance (mostly targeting benchmarks), packaged as a single [`SKILL.md`](SKILL.md) for AI coding agents. It reads fine as a regular doc too.
+Tips & tricks to tune .NET 10.0 - 12.0 workloads for better performance (mostly targeting benchmarks), packaged as a single [`SKILL.md`](SKILL.md) for AI coding agents. It reads fine as a regular doc too.
 
 ## Usage
 
