@@ -637,6 +637,7 @@ Most of these knobs are relevant only for server workloads or performance-critic
 | `DOTNET_ThreadPool_ForceMinWorkerThreads` | Processor count | e.g. `0x40` | Minimum worker threads created without delay. A stopgap for [thread pool starvation](#thread-pool-starvation) or bursty blocking work. |
 | `DOTNET_TC_CallCountingDelayMs` | `100` ms; longer on a single processor | `0` | Only for short-lived console tools where JIT warmup takes too long: remove the tiering delay while retaining the normal call-count threshold. Can increase compilation work early in execution. |
 | `DOTNET_TieredCompilation` | `1` | `0` | Alternative for short-lived console tools where JIT warmup takes too long: disable tiering and JIT optimized code on first use. Removes tiered warmup but disables dynamic PGO and can increase initial JIT cost. |
+| `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` | `0` | `1` | Disable ICU initialization and use invariant globalization (runtime counterpart of `<InvariantGlobalization>true</InvariantGlobalization>`). Helps startup and quick whole-process benchmarks when culture data is not needed, at the cost of invariant/ordinal behavior. |
 
 Using NativeAOT or disabling tiered compilation via `DOTNET_TC_CallCountingDelayMs=0`/`DOTNET_TieredPGO=0`/`DOTNET_TieredCompilation=0` may significantly improve performance for short-lived console tools or benchmarks that measure the entire process rather than just steady-state execution.
 
@@ -655,10 +656,13 @@ Recommended reading: Microsoft's [Optimizing AOT deployments](https://learn.micr
 | `-p:IlcInstructionSet=x86-64-v3` | The x64 equivalent: raise the baseline to AVX2-class CPUs (`x86-64-v4` adds AVX-512). The executable refuses to start on older CPUs. |
 | `-p:IlcMaxVectorTBitWidth=512` | Widen `Vector<T>` (needs a matching instruction set). The compile-time counterpart of `DOTNET_MaxVectorTBitWidth`. |
 | `-p:IlcInstructionSet=armv8.1-a` | If `IlcInstructionSet=native` is not acceptable for you, consider explicitly raising the baseline from ARMv8.0-A to ARMv8.1-A to include LSE (crucial for atomics-heavy workloads). |
+| `-p:InvariantGlobalization=true` | Disable ICU and trim globalization code and native shims. Culture-sensitive operations switch to invariant/ordinal rules, so verify the output. |
 
 ```sh
 dotnet publish -c Release -r linux-arm64 -p:PublishAot=true -p:OptimizationPreference=Speed -p:IlcInstructionSet=native
 ```
+
+For quick whole-process benchmarks (e.g. short CLI runs), one-time ICU initialization can take several milliseconds and skew or dominate the measurement: even default number formatting or parsing (`Console.WriteLine(42)`, `int.Parse`) probes and loads native ICU libraries (`libicu*` / `icu.dll`) and resolves their symbols on first use. Disable ICU with `-p:InvariantGlobalization=true` (or `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` on CoreCLR) whenever culture-specific behavior is not needed.
 
 # General notes
 
